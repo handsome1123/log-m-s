@@ -1,0 +1,39 @@
+######################################
+# SOURCES
+######################################
+
+[sources.file_logs]
+type = "file"
+include = ["/var/log/app/*.log", "/var/log/nginx/*.log"]
+
+[sources.syslog_input]
+type = "syslog"
+address = "0.0.0.0:514"
+mode = "udp"
+
+######################################
+# TRANSFORMS
+######################################
+
+[transforms.clean_logs]
+type = "remap"
+inputs = ["file_logs", "syslog_input"]
+source = '''
+.message = to_string!(.message)
+.timestamp = now()
+'''
+
+######################################
+# SINKS
+######################################
+
+[sinks.clickhouse]
+type = "clickhouse"
+inputs = ["clean_logs"]
+endpoint = "http://clickhouse:8123"
+database = "logs"
+table = "system_logs"
+compression = "gzip"
+
+[sinks.clickhouse.batch]
+max_events = 1000

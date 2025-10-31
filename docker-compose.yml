@@ -1,0 +1,36 @@
+services:
+  clickhouse:
+    image: clickhouse/clickhouse-server:latest
+    container_name: clickhouse
+    ports:
+      - "8123:8123"
+      - "9000:9000"
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+    environment:
+      - CLICKHOUSE_DB=logs
+      - CLICKHOUSE_USER=default
+      - CLICKHOUSE_PASSWORD=
+    healthcheck:
+      test: ["CMD", "clickhouse-client", "--query", "SELECT 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  vector:
+    image: timberio/vector:latest-alpine
+    container_name: vector
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+    volumes:
+      - ./vector.toml:/etc/vector/vector.toml:ro
+      - /var/log:/var/log:ro
+    ports:
+      - "514:514/udp"
+      - "8686:8686"
+    command: ["--config", "/etc/vector/vector.toml"]
+    restart: unless-stopped
+
+volumes:
+  clickhouse_data:
